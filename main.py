@@ -10,6 +10,9 @@ nebula skies, a synth-wave sun, chrome geometry, glowing sigils, and the
 hooded traveller who opens the story. Everything is drawn by code
 (Pillow only, no assets, no network); the random seed is fixed, so two
 runs produce byte-identical output.
+
+Determinism note: fixed seed 20261211 — re-running main.py must reproduce
+the exact bytes of OUTPUT.png (sha256 7e9277ce…).
 """
 
 import math
