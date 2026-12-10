@@ -8,6 +8,8 @@ glowing staff-orb standing on a dark ridge.
 
 Pure Python + Pillow, fixed seed, no network, no borrowed assets.
 Running the program writes /output/entry.png and prints its path.
+Deterministic: every random choice flows from SEED, so repeated runs
+are byte-identical.
 """
 
 import math
