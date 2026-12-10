@@ -1,279 +1,291 @@
-"""Astral Age Sprint: One Minute of Star Magic — make.fun entry (program/v1).
+#!/usr/bin/env python3
+"""Astral Age Sprint: One Minute of Star Magic — pilot key frame.
 
-Writes one 1024x1024 PNG to /output/entry.png (falls back to ./output/
-only if /output is not writable, e.g. local testing outside the sandbox).
+Paints a single 1024x1024 PNG key frame for an 80s New Age space-magic
+fantasy pilot: a nebula sky, a striped synth-wave sun sinking toward a
+chrome horizon, glowing sigil rings, and a hooded traveller with a
+glowing staff-orb standing on a dark ridge.
 
-The brief asks for an 80s New Age space-magic fantasy pilot clip; the
-graded artifact per the resolution Gate is a single image (PNG/JPEG,
-<=1 MiB, <=1024x1024), so the program paints the pilot's key frame:
-nebula skies, a synth-wave sun, chrome geometry, glowing sigils, and the
-hooded traveller who opens the story. Everything is drawn by code
-(Pillow only, no assets, no network); the random seed is fixed, so two
-runs produce byte-identical output.
-
-Determinism note: fixed seed 20261211 — re-running main.py must reproduce
-the exact bytes of OUTPUT.png (sha256 7e9277ce…).
+Pure Python + Pillow, fixed seed, no network, no borrowed assets.
+Running the program writes /output/entry.png and prints its path.
 """
 
 import math
 import os
 import random
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
-W = H = 1024
 SEED = 20261211
-
-OUT_NAME = "entry.png"
-
-
-def out_dir():
-    try:
-        os.makedirs("/output", exist_ok=True)
-        return "/output"
-    except OSError:
-        local = os.path.join(os.getcwd(), "output")
-        os.makedirs(local, exist_ok=True)
-        return local
+W, H = 1024, 1024
+SUN_CX, SUN_CY, SUN_R = 512, 592, 208
+HORIZON_Y = 700
 
 
 def lerp(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
-def sky_gradient():
-    """Deep-space vertical gradient: indigo -> violet -> magenta -> near-black."""
-    stops = [
-        (0.00, (10, 4, 34)),
-        (0.38, (46, 12, 84)),
-        (0.62, (110, 22, 104)),
-        (0.82, (52, 14, 66)),
-        (1.00, (6, 5, 22)),
-    ]
-    img = Image.new("RGB", (W, H))
+def vertical_gradient(size, stops):
+    """Gradient image from a list of (position 0..1, rgb) stops."""
+    w, h = size
+    img = Image.new("RGB", (w, h))
     px = img.load()
-    for y in range(H):
-        t = y / (H - 1)
-        for i in range(len(stops) - 1):
-            t0, c0 = stops[i]
-            t1, c1 = stops[i + 1]
-            if t0 <= t <= t1:
-                col = lerp(c0, c1, (t - t0) / (t1 - t0))
+    n = len(stops)
+    for y in range(h):
+        t = y / max(h - 1, 1)
+        for i in range(n - 1):
+            p0, c0 = stops[i]
+            p1, c1 = stops[i + 1]
+            if p0 <= t <= p1:
+                f = (t - p0) / max(p1 - p0, 1e-9)
+                col = lerp(c0, c1, f)
                 break
         else:
             col = stops[-1][1]
-        for x in range(W):
+        for x in range(w):
             px[x, y] = col
-    return img
+    return img.convert("RGBA")
 
 
-def nebula(rng):
-    """Soft coloured clouds on a transparent layer, heavily blurred."""
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+def soft_blob(layer, cx, cy, rx, ry, color, blur):
+    """One blurred translucent ellipse on an RGBA layer."""
+    tmp = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tmp)
+    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=color)
+    tmp = tmp.filter(ImageFilter.GaussianBlur(blur))
+    layer.alpha_composite(tmp)
+
+
+def glow_dot(layer, cx, cy, r, color, blur=18):
+    soft_blob(layer, cx, cy, r, r, color, blur)
+
+
+def draw_stars(layer, rng, count=340):
     d = ImageDraw.Draw(layer)
-    palette = [
-        (255, 64, 170, 46),
-        (64, 200, 255, 40),
-        (170, 80, 255, 42),
-        (255, 120, 80, 30),
-    ]
-    for _ in range(46):
-        cx = rng.randint(-80, W + 80)
-        cy = rng.randint(0, int(H * 0.75))
-        rx = rng.randint(90, 260)
-        ry = rng.randint(50, 150)
-        col = palette[rng.randrange(len(palette))]
-        d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=col)
-    return layer.filter(ImageFilter.GaussianBlur(55))
-
-
-def stars(rng):
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    for _ in range(420):
-        x = rng.randint(0, W - 1)
-        y = rng.randint(0, int(H * 0.85))
+    for _ in range(count):
+        x = rng.uniform(0, W)
+        y = rng.uniform(0, HORIZON_Y - 40)
         r = rng.choice([1, 1, 1, 2, 2, 3])
-        a = rng.randint(120, 255)
-        col = rng.choice(
-            [(255, 255, 255, a), (190, 230, 255, a), (255, 220, 240, a)]
-        )
-        d.ellipse([x - r, y - r, x + r, y + r], fill=col)
-        if r == 3:  # sparkle cross
-            d.line([x - 7, y, x + 7, y], fill=(255, 255, 255, 180), width=1)
-            d.line([x, y - 7, x, y + 7], fill=(255, 255, 255, 180), width=1)
-    return layer
+        b = rng.randint(150, 255)
+        tint = rng.choice([(255, 255, 255), (200, 240, 255), (255, 210, 235),
+                           (255, 240, 200)])
+        col = tuple(int(c * b / 255) for c in tint)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=col + (255,))
+        if r >= 3 and rng.random() < 0.5:
+            # tiny cross sparkle
+            d.line([x - 6, y, x + 6, y], fill=col + (160,), width=1)
+            d.line([x, y - 6, x, y + 6], fill=col + (160,), width=1)
 
 
-def synthwave_sun(base):
-    """Striped setting sun, orange -> pink, low on the horizon."""
-    cx, cy, r = W // 2, 640, 200
+def draw_sun():
+    """Striped synth-wave sun on its own layer (stripes are transparent)."""
     sun = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    grad = vertical_gradient((W, H), [
+        (0.0, (255, 226, 89)),
+        (0.35, (255, 167, 81)),
+        (0.62, (255, 65, 108)),
+        (1.0, (194, 46, 208)),
+    ])
+    mask = Image.new("L", (W, H), 0)
+    md = ImageDraw.Draw(mask)
+    md.ellipse([SUN_CX - SUN_R, SUN_CY - SUN_R,
+                SUN_CX + SUN_R, SUN_CY + SUN_R], fill=255)
+    sun.paste(grad, (0, 0), mask)
+    # Horizontal gaps, widening toward the bottom of the disc.
     d = ImageDraw.Draw(sun)
-    for i in range(r):
-        t = i / r
-        col = lerp((255, 214, 90), (255, 60, 140), t)
-        d.ellipse(
-            [cx - r + i, cy - r + i, cx + r - i, cy + r - i],
-            outline=col + (255,),
-            width=2,
-        )
-    # horizontal slits, widening toward the bottom (classic synthwave)
-    y = cy + 10
-    gap = 4
-    while y < cy + r:
-        d.rectangle([cx - r, y, cx + r, y + gap], fill=(0, 0, 0, 0))
-        # punch slits by drawing sky-coloured bars: use the base sky colour
-        # sampled at that row instead of transparency (sun is opaque)
-        d.rectangle([cx - r, y, cx + r, y + gap], fill=(10, 4, 34, 255))
+    y = SUN_CY + 18
+    gap = 3
+    while y < SUN_CY + SUN_R:
+        half = int(math.sqrt(max(SUN_R * SUN_R - (y - SUN_CY) ** 2, 0)))
+        d.rectangle([SUN_CX - half, y, SUN_CX + half, y + gap],
+                    fill=(0, 0, 0, 0))
         y += gap + 16
-        gap += 3
-    glow = sun.filter(ImageFilter.GaussianBlur(18))
-    base.alpha_composite(glow)
-    base.alpha_composite(sun)
-    return base
+        gap = int(gap * 1.55) + 1
+    return sun
 
 
-def chrome_ring(base):
-    """A tilted chrome torus floating upper-right, with a bright rim."""
-    cx, cy = 770, 250
-    rx, ry = 190, 62
-    ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(ring)
-    for i, col in enumerate(
-        [(210, 220, 235), (160, 170, 195), (110, 120, 150), (70, 78, 105)]
-    ):
-        w = 26 - i * 6
-        d.ellipse(
-            [cx - rx, cy - ry, cx + rx, cy + ry],
-            outline=col + (255,),
-            width=w,
-        )
-    # bright highlight arc, upper-left of the ring
-    d.arc(
-        [cx - rx, cy - ry, cx + rx, cy + ry],
-        start=150,
-        end=300,
-        fill=(255, 255, 255, 235),
-        width=7,
-    )
-    glow = ring.filter(ImageFilter.GaussianBlur(6))
-    base.alpha_composite(glow)
-    base.alpha_composite(ring)
-    return base
-
-
-def chrome_pyramid(base, apex, size, tilt):
-    """A floating chrome tetrahedron: three shaded facets."""
-    ax, ay = apex
-    p1 = (ax, ay)
-    p2 = (ax - size, ay + int(size * 0.9))
-    p3 = (ax + size, ay + int(size * 0.9))
-    d = ImageDraw.Draw(base)
-    mid = ((p2[0] + p3[0]) // 2, (p2[1] + p3[1]) // 2)
-    d.polygon([p1, p2, mid], fill=(225, 232, 245, 255))  # lit facet
-    d.polygon([p1, mid, p3], fill=(120, 130, 160, 255))  # shaded facet
-    d.polygon([p2, p3, mid], fill=(70, 78, 105, 255))  # dark base facet
-    d.line([p1, p2, p3, p1], fill=(255, 255, 255, 160), width=2)
-    return base
-
-
-def sigils(base):
-    """Glowing concentric sigil rings + runes, centred above the traveller."""
-    cx, cy = W // 2, 430
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+def draw_chrome_pyramids(layer):
+    """Two dark pyramids with neon-lit edges flanking the sun."""
     d = ImageDraw.Draw(layer)
-    cyan = (80, 240, 255, 255)
-    pink = (255, 110, 210, 255)
-    for r, col, w in [(150, cyan, 3), (118, pink, 2), (86, cyan, 2), (54, pink, 3)]:
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=col, width=w)
-    # rune ticks around the outer ring
+    # Left pyramid.
+    d.polygon([(96, HORIZON_Y), (268, HORIZON_Y), (182, 486)],
+              fill=(13, 10, 26, 255))
+    d.polygon([(182, 486), (268, HORIZON_Y), (224, HORIZON_Y)],
+              fill=(46, 32, 78, 255))
+    d.line([(96, HORIZON_Y), (182, 486)], fill=(125, 249, 255, 255), width=3)
+    d.line([(182, 486), (268, HORIZON_Y)], fill=(255, 122, 217, 220), width=2)
+    # Right pyramid, smaller and farther.
+    d.polygon([(742, HORIZON_Y), (906, HORIZON_Y), (824, 540)],
+              fill=(13, 10, 26, 255))
+    d.polygon([(824, 540), (906, HORIZON_Y), (864, HORIZON_Y)],
+              fill=(46, 32, 78, 255))
+    d.line([(742, HORIZON_Y), (824, 540)], fill=(125, 249, 255, 255), width=3)
+    d.line([(824, 540), (906, HORIZON_Y)], fill=(255, 122, 217, 220), width=2)
+
+
+def draw_chrome_ring(layer):
+    """A tilted chrome ring circling the sun, bright on its upper arc."""
+    d = ImageDraw.Draw(layer)
+    box = [SUN_CX - 300, SUN_CY - 118, SUN_CX + 300, SUN_CY + 118]
+    for w, col in ((16, (30, 20, 60, 255)), (10, (150, 120, 220, 255)),
+                   (4, (235, 245, 255, 255))):
+        d.ellipse(box, outline=col, width=w)
+    # Hot highlight on the upper-left arc.
+    d.arc(box, start=150, end=250, fill=(255, 255, 255, 255), width=6)
+    d.arc(box, start=150, end=250, fill=(125, 249, 255, 255), width=2)
+
+
+def draw_sigil_rings(layer):
+    """Glowing concentric sigil rings with tick marks around the sun."""
+    halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(halo)
+    cyan = (143, 247, 255, 255)
+    for r, w in ((252, 3), (268, 2)):
+        d.ellipse([SUN_CX - r, SUN_CY - r, SUN_CX + r, SUN_CY + r],
+                  outline=cyan, width=w)
     for k in range(24):
         a = math.radians(k * 15)
-        x1 = cx + int(150 * math.cos(a))
-        y1 = cy + int(150 * math.sin(a))
-        x2 = cx + int(166 * math.cos(a))
-        y2 = cy + int(166 * math.sin(a))
-        d.line([x1, y1, x2, y2], fill=cyan, width=3)
-    # inner star: two overlapping triangles
-    for sgn in (1, -1):
-        pts = []
-        for k in range(3):
-            a = math.radians(-90 + sgn * k * 120)
-            pts.append((cx + int(54 * math.cos(a)), cy + int(54 * math.sin(a))))
-        d.polygon(pts, outline=pink, width=2)
-    glow = layer.filter(ImageFilter.GaussianBlur(7))
-    base.alpha_composite(glow)
-    base.alpha_composite(layer)
-    return base
+        r0, r1 = 252, 268 if k % 2 == 0 else 260
+        x0 = SUN_CX + r0 * math.cos(a)
+        y0 = SUN_CY + r0 * math.sin(a)
+        x1 = SUN_CX + r1 * math.cos(a)
+        y1 = SUN_CY + r1 * math.sin(a)
+        d.line([x0, y0, x1, y1], fill=cyan, width=2)
+    for k in range(4):
+        a = math.radians(45 + k * 90)
+        x = SUN_CX + 260 * math.cos(a)
+        y = SUN_CY + 260 * math.sin(a)
+        d.polygon([(x, y - 9), (x + 7, y), (x, y + 9), (x - 7, y)],
+                  fill=(255, 255, 255, 255))
+    halo = halo.filter(ImageFilter.GaussianBlur(1.2))
+    layer.alpha_composite(halo)
+    # Soft glow copy underneath.
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([SUN_CX - 268, SUN_CY - 268, SUN_CX + 268, SUN_CY + 268],
+               outline=(80, 200, 255, 90), width=26)
+    layer.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
 
 
-def traveller(base):
-    """The hooded traveller, backlit silhouette on the ridge, staff in hand."""
-    d = ImageDraw.Draw(base)
-    cx = W // 2
-    ground_y = 872
-    black = (5, 4, 14, 255)
-    # cloak: wide trapezoid with a curved hem
-    cloak = [
-        (cx - 26, 742),
-        (cx + 26, 742),
-        (cx + 78, ground_y),
-        (cx - 78, ground_y),
+def draw_ridge(layer, rng):
+    """Jagged dark ridge across the bottom with a magenta rim light."""
+    pts = [(0, H)]
+    x = 0
+    y = 852
+    while x < W:
+        pts.append((x, y))
+        x += rng.randint(46, 110)
+        y += rng.randint(-38, 34)
+        y = max(806, min(930, y))
+    pts += [(W, H)]
+    d = ImageDraw.Draw(layer)
+    d.polygon(pts, fill=(7, 3, 13, 255))
+    # Rim light following the ridge crest.
+    for i in range(len(pts) - 2):
+        d.line([pts[i], pts[i + 1]], fill=(255, 122, 217, 150), width=2)
+    # Faint purple haze just above the crest.
+    haze = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(haze)
+    hd.polygon(pts, fill=(120, 40, 160, 40))
+    layer.alpha_composite(haze.filter(ImageFilter.GaussianBlur(10)))
+
+
+def draw_traveller(layer):
+    """Hooded traveller on the ridge, staff crowned with a glowing orb."""
+    d = ImageDraw.Draw(layer)
+    tx, ty = 418, 838  # feet on the ridge crest
+    body = (10, 6, 22, 255)
+    rim = (150, 110, 220, 220)
+    # Cloak: pointed hood, wide hem.
+    d.polygon([(tx, ty - 74), (tx - 7, ty - 58), (tx - 16, ty - 30),
+               (tx - 22, ty), (tx + 22, ty), (tx + 16, ty - 30),
+               (tx + 7, ty - 58)], fill=body)
+    # Hood point and shadowed face.
+    d.polygon([(tx, ty - 74), (tx - 8, ty - 56), (tx + 8, ty - 56)],
+              fill=body)
+    d.ellipse([tx - 5, ty - 62, tx + 5, ty - 52], fill=(0, 0, 0, 255))
+    # Violet rim light on the cloak's left edge.
+    d.line([(tx, ty - 74), (tx - 7, ty - 58), (tx - 16, ty - 30),
+            (tx - 22, ty)], fill=rim, width=2)
+    # Staff in the right hand, leaning slightly.
+    d.line([(tx + 18, ty - 2), (tx + 30, ty - 96)],
+           fill=(40, 28, 60, 255), width=4)
+    # Glowing orb crowning the staff.
+    ox, oy = tx + 30, ty - 104
+    glow_dot(layer, ox, oy, 26, (140, 240, 255, 200), blur=22)
+    glow_dot(layer, ox, oy, 12, (220, 250, 255, 255), blur=8)
+    d = ImageDraw.Draw(layer)
+    d.ellipse([ox - 8, oy - 8, ox + 8, oy + 8], fill=(255, 255, 255, 255))
+    d.ellipse([ox - 4, oy - 5, ox + 2, oy + 1], fill=(200, 245, 255, 255))
+
+
+def paint():
+    rng = random.Random(SEED)
+    img = vertical_gradient((W, H), [
+        (0.00, (5, 1, 15)),
+        (0.35, (26, 11, 46)),
+        (0.58, (59, 17, 80)),
+        (0.68, (122, 30, 92)),
+        (0.72, (40, 12, 60)),
+        (1.00, (4, 2, 10)),
+    ])
+
+    # Nebula clouds in the upper sky.
+    neb = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    clouds = [
+        (210, 150, 260, 120, (255, 46, 136, 70)),
+        (760, 110, 300, 140, (123, 47, 255, 70)),
+        (520, 260, 340, 130, (0, 229, 255, 46)),
+        (120, 330, 220, 110, (255, 122, 24, 40)),
+        (900, 330, 240, 120, (255, 46, 136, 52)),
+        (430, 90, 200, 90, (160, 90, 255, 55)),
     ]
-    d.polygon(cloak, fill=black)
-    # hood: circle + pointed tip
-    d.ellipse([cx - 30, 700, cx + 30, 756], fill=black)
-    d.polygon([(cx - 18, 706), (cx + 4, 668), (cx + 26, 710)], fill=black)
-    # face shadow: a sliver of starlight inside the hood
-    d.ellipse([cx - 12, 716, cx + 12, 740], fill=(30, 24, 60, 255))
-    # staff, right hand, topped by a glowing orb
-    d.line([(cx + 84, ground_y), (cx + 96, 660)], fill=black, width=7)
-    orb = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od = ImageDraw.Draw(orb)
-    od.ellipse([cx + 78, 636, cx + 114, 672], fill=(140, 250, 255, 255))
-    glow = orb.filter(ImageFilter.GaussianBlur(14))
-    base.alpha_composite(glow)
-    base.alpha_composite(orb)
-    # cyan rim light along the cloak's left edge
-    d.line([(cx - 26, 742), (cx - 78, ground_y)], fill=(90, 230, 255, 255), width=3)
-    d.arc(
-        [cx - 30, 700, cx + 30, 756],
-        start=110,
-        end=250,
-        fill=(90, 230, 255, 255),
-        width=3,
-    )
-    return base
+    for cx, cy, rx, ry, col in clouds:
+        soft_blob(neb, cx, cy, rx, ry, col, blur=70)
+    img.alpha_composite(neb)
 
+    draw_stars(img, rng)
 
-def ridge(base):
-    """Dark foreground ridge + a thin reflective horizon strip."""
-    d = ImageDraw.Draw(base)
-    d.polygon(
-        [(0, 900), (240, 852), (430, 884), (620, 856), (820, 890), (W, 868),
-         (W, H), (0, H)],
-        fill=(6, 5, 16, 255),
-    )
-    # horizon glow line
-    d.line([(0, 868), (W, 868)], fill=(255, 90, 160, 120), width=2)
-    return base
+    # Sun halo, then the sun itself.
+    glow_dot(img, SUN_CX, SUN_CY, 300, (255, 60, 140, 90), blur=60)
+    img.alpha_composite(draw_sun())
+
+    # Horizon glow band and far mountains.
+    glow_dot(img, SUN_CX, HORIZON_Y, 420, (255, 90, 120, 70), blur=40)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, HORIZON_Y, W, HORIZON_Y + 3], fill=(255, 150, 190, 90))
+    draw_chrome_pyramids(img)
+    draw_chrome_ring(img)
+    draw_sigil_rings(img)
+    draw_ridge(img, rng)
+    draw_traveller(img)
+
+    # Vignette.
+    vig = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    vd = ImageDraw.Draw(vig)
+    vd.ellipse([-220, -220, W + 220, H + 220], outline=(0, 0, 0, 110),
+               width=180)
+    img.alpha_composite(vig.filter(ImageFilter.GaussianBlur(60)))
+
+    # Whisper of grain so the gradients never band.
+    grain = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gp = grain.load()
+    for _ in range(9000):
+        x = rng.randint(0, W - 1)
+        y = rng.randint(0, H - 1)
+        v = rng.randint(0, 255)
+        gp[x, y] = (v, v, v, 7)
+    img.alpha_composite(grain)
+
+    return img.convert("RGB")
 
 
 def main():
-    rng = random.Random(SEED)
-    img = sky_gradient().convert("RGBA")
-    img.alpha_composite(nebula(rng))
-    img.alpha_composite(stars(rng))
-    img = synthwave_sun(img)
-    img = chrome_ring(img)
-    img = chrome_pyramid(img, (210, 330), 74, 0)
-    img = chrome_pyramid(img, (880, 560), 46, 0)
-    img = sigils(img)
-    img = ridge(img)
-    img = traveller(img)
-    out = os.path.join(out_dir(), OUT_NAME)
-    img.convert("RGB").save(out, format="PNG", optimize=True)
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, "entry.png")
+    paint().save(out, "PNG")
     print(out)
 
 
