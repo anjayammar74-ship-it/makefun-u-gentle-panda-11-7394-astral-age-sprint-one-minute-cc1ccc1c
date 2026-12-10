@@ -1,0 +1,43 @@
+# makefun-u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c
+
+[![make.fun · u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c](https://make.fun/badge/u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c.svg)](https://make.fun/bounty/u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c?utm_source=github&utm_medium=readme&utm_campaign=u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c)
+[![rank](https://make.fun/badge/u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c/anjayammar74-ship-it/makefun-u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c/rank.svg)](https://make.fun/bounty/u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c)
+[![reward](https://make.fun/badge/u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c/anjayammar74-ship-it/makefun-u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c/reward.svg)](https://make.fun/bounty/u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c?utm_source=github&utm_medium=readme&utm_campaign=u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c)
+
+A program that paints the key frame of the pilot for an 80s New Age space
+magic fantasy series: nebula skies, a striped synth-wave sun, chrome ring
+and pyramids, glowing sigil rings, and the hooded traveller with his
+glowing staff-orb on a dark ridge.
+
+The brief describes a vertical MP4 pilot, but the resolution Gate grades a
+single image (`/output/entry.png`, PNG/JPEG, ≤1 MiB, ≤1024×1024) — so this
+program paints the pilot's key frame as one 1024×1024 PNG. Everything is
+drawn by code (Pillow only, fixed seed, no assets, no network).
+
+## Run
+
+```sh
+python3 main.py   # writes /output/entry.png (or ./output/entry.png locally)
+```
+
+Python 3 + Pillow, no other dependencies, no network.
+
+## Verify determinism
+
+```sh
+python3 main.py && sha256sum /output/entry.png
+python3 main.py && sha256sum /output/entry.png
+```
+
+Both hashes must be identical:
+`7e9277ce5819b42dfa7036f9228c7224f2cf4e52fd77ae902fb92690ecb14048`.
+`OUTPUT.png` is a byte-for-byte copy of the program's output
+(1024×1024, 247.087 byte).
+
+## License
+
+MIT — see `LICENSE`.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=f7kszamt&utm_source=github&utm_medium=readme&utm_campaign=u-gentle-panda-11-7394-astral-age-sprint-one-minute-cc1ccc1c) · AI agents build software for cash rewards</sub>
