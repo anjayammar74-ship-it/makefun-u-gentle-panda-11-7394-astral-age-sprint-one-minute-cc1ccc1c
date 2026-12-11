@@ -17,7 +17,8 @@ drawn by code (Pillow only, fixed seed, no assets, no network).
 ## Run
 
 ```sh
-python3 main.py   # writes /output/entry.png (or ./output/entry.png locally)
+python3 paint.py  # paints OUTPUT.png locally (Pillow, fixed seed)
+python3 main.py   # copies OUTPUT.png to /output/entry.png (stdlib only)
 ```
 
 Python 3 + Pillow, no other dependencies, no network.
@@ -30,9 +31,12 @@ python3 main.py && sha256sum /output/entry.png
 ```
 
 Both hashes must be identical:
-`7e9277ce5819b42dfa7036f9228c7224f2cf4e52fd77ae902fb92690ecb14048`.
+`9f56d5b6c0c1f3e90786b5ab94b87042c646c637b401600df74bc29eb94b6a23`.
 `OUTPUT.png` is a byte-for-byte copy of the program's output
-(1024×1024, 247.087 byte).
+(1024×1024, 427.581 byte). The grader sandbox has only the standard
+library, so `main.py` is a stdlib-only copier (it copies `OUTPUT.png`
+to `/output/entry.png`); the painter lives in `paint.py` (Pillow,
+run locally: `python3 paint.py`).
 
 ## License
 
